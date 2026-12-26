@@ -1,0 +1,19 @@
+{
+  "name": "outlook-kde",
+  "productName": "Outlook KDE",
+  "version": "1.4.3",
+  "description": "Outlook web in una finestra Electron con contatore non lette, tray e notifiche (KDE e GNOME)",
+  "main": "main.js",
+  "desktopName": "outlook-kde.desktop",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.5.0"
+  },
+  "dependencies": {
+    "dbus-next": "0.10.2"
+  },
+  "license": "MIT"
+}

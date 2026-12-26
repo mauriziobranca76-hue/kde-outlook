@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Impostazioni – Outlook KDE</title>
+<style>
+  :root {
+    --bg: #eff0f1; --panel: #fcfcfc; --text: #232627; --muted: #6b7278; --border: #d1d5d9;
+    --accent: #3daee9; --accent-bg: rgba(61, 174, 233, .15);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #202326; --panel: #2a2e32; --text: #fcfcfc; --muted: #a1a9b1; --border: #3d4349; --accent-bg: rgba(61, 174, 233, .25); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px "Noto Sans", sans-serif; background: var(--bg); color: var(--text); }
+  main { padding: 16px 20px 80px; max-width: 820px; margin: 0 auto; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 10px; }
+  label.row { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .tile { border: 2px solid transparent; border-radius: 8px; padding: 8px 4px 6px; text-align: center; cursor: pointer; background: transparent; color: inherit; font: inherit; }
+  .tile:hover { background: var(--accent-bg); }
+  .tile.sel { border-color: var(--accent); background: var(--accent-bg); }
+  .tile img { width: 48px; height: 48px; object-fit: contain; display: block; margin: 0 auto 6px; }
+  .tile span { display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile span.theme { color: var(--muted); font-size: 10px; }
+  input[type=search] { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); margin: 6px 0 10px; }
+  #installed { max-height: 260px; overflow-y: auto; }
+  .folders { columns: 3 180px; }
+  .folders label { break-inside: avoid; }
+  .warn { background: #fff4e5; color: #663c00; border: 1px solid #ffb74d; border-radius: 8px; padding: 10px 14px; margin-top: 16px; line-height: 1.5; }
+  @media (prefers-color-scheme: dark) { .warn { background: #3b2a12; color: #ffd8a8; border-color: #8a5a1c; } }
+  .warn code { font-size: 12px; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); border-top: 1px solid var(--border); padding: 10px 20px; display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
+  footer .msg { margin-right: auto; color: var(--muted); }
+  button.btn { padding: 7px 18px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <div id="trayWarn" class="warn" hidden>
+    <b>Icona nella tray non disponibile.</b> Su GNOME serve l'estensione AppIndicator:
+    <code>sudo apt install gnome-shell-extension-appindicator</code>, poi esci e rientra nella sessione
+    e attivala nell'app "Estensioni". Fino ad allora il numero compare solo sul dock (Ubuntu Dock / Dash to Dock).
+  </div>
+  <h2>Icona</h2>
+  <section>
+    <div class="hint">Icona della finestra, della barra delle applicazioni e della tray.</div>
+    <div class="grid" id="bundled"></div>
+    <div class="hint" style="margin-top:14px">Icone installate sul PC:</div>
+    <input type="search" id="filter" placeholder="Filtra per nome o tema (es. breeze, kmail, yaru)…">
+    <div class="grid" id="installed"></div>
+    <label class="row" style="margin-top:10px"><input type="checkbox" id="onlyNumber"> Nella tray mostra solo il numero quando ci sono mail non lette</label>
+  </section>
+
+  <h2>Cartelle</h2>
+  <section>
+    <div class="hint">Togli la spunta alle cartelle da non contare (niente numero e niente notifica). Le cartelle di sistema (Posta inviata, Bozze, Eliminata…) sono già escluse.</div>
+    <div class="folders" id="folders"></div>
+    <label class="row" style="margin-top:10px"><input type="checkbox" id="notifySubfolders"> Notifica le nuove mail nelle cartelle diverse da Posta in arrivo</label>
+  </section>
+
+  <h2>Casella personale (Hotmail / Outlook.com)</h2>
+  <section>
+    <label class="row"><input type="checkbox" id="pEnabled"> Usa una casella personale</label>
+    <div class="hint">Nella colonna a sinistra compaiono due icone (Lavoro e Personale) per passare da una casella all'altra; si passa anche con Ctrl+Maiusc+H o dal menu della tray. Il login è separato da quello di lavoro.
+    Se la disattivi, la colonna sparisce e resta solo la posta di lavoro; il login personale resta salvato per quando la riattivi.</div>
+    <div id="pOpts">
+      <label class="row"><input type="checkbox" id="pInBadge"> Conta le non lette personali nel numero sulla barra e nella tray (in blu nella tray; quelle di lavoro sono in rosso)</label>
+      <label class="row"><input type="checkbox" id="pNotify"> Notifica le nuove mail personali</label>
+      <label class="row" style="cursor:default">Indirizzo: <input type="text" id="pUrl" style="flex:1;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text)"></label>
+      <div class="hint" style="margin-top:10px">Cartelle personali da contare:</div>
+      <div class="folders" id="pFolders"></div>
+    </div>
+  </section>
+
+  <h2>Comportamento</h2>
+  <section>
+    <label class="row"><input type="radio" name="close" value="minimize"> La X riduce a icona (resta nella barra/dock con numero e lampeggio)</label>
+    <label class="row"><input type="radio" name="close" value="tray"> La X nasconde nella tray</label>
+    <label class="row"><input type="checkbox" id="autostart"> Avvia all'accesso (ridotta a icona)</label>
+  </section>
+</main>
+<footer>
+  <span class="msg" id="msg"></span>
+  <button class="btn" onclick="window.close()">Chiudi</button>
+  <button class="btn primary" id="save">Salva</button>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+let selected = null; // { file, bundled, isDefault }
+
+function tile(icon, container) {
+  const b = document.createElement("button");
+  b.className = "tile";
+  b.title = icon.file;
+  const img = document.createElement("img");
+  const span = document.createElement("span");
+  span.textContent = icon.label;
+  b.append(img, span);
+  if (icon.theme) {
+    const t = document.createElement("span");
+    t.className = "theme";
+    t.textContent = icon.theme;
+    b.append(t);
+  }
+  b.onclick = () => {
+    document.querySelectorAll(".tile.sel").forEach((t) => t.classList.remove("sel"));
+    b.classList.add("sel");
+    selected = icon;
+  };
+  if ((state.config.customIcon && icon.file === state.config.iconSource) || (icon.isDefault && !state.config.customIcon)) { b.classList.add("sel"); selected = icon; }
+  container.append(b);
+  // carica l'immagine solo quando la tessera diventa visibile
+  new IntersectionObserver(async (entries, obs) => {
+    if (!entries[0].isIntersecting) return;
+    obs.disconnect();
+    img.src = (await window.settingsAPI.iconData(icon.file)) || "";
+  }).observe(b);
+  return b;
+}
+
+function renderInstalled() {
+  const q = $("filter").value.trim().toLowerCase();
+  $("installed").textContent = "";
+  for (const icon of state.installed) {
+    if (!q || `${icon.label} ${icon.theme}`.toLowerCase().includes(q)) tile(icon, $("installed"));
+  }
+}
+
+async function rasterize(file) {
+  const url = await window.settingsAPI.iconData(file);
+  const img = new Image();
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  c.getContext("2d").drawImage(img, 0, 0, 256, 256);
+  return c.toDataURL("image/png");
+}
+
+async function init() {
+  state = await window.settingsAPI.get();
+  const cfg = state.config;
+  state.bundled.forEach((icon, i) => tile({ ...icon, isDefault: i === 0 }, $("bundled")));
+  renderInstalled();
+  $("filter").oninput = renderInstalled;
+  $("onlyNumber").checked = cfg.onlyNumber;
+  $("notifySubfolders").checked = cfg.notifySubfolders;
+  $("autostart").checked = cfg.autostart;
+  document.querySelector(`input[name=close][value=${cfg.closeAction}]`).checked = true;
+  if (!state.trayAvailable) {
+    $("trayWarn").hidden = false;
+    const t = document.querySelector("input[name=close][value=tray]");
+    t.disabled = true;
+    t.parentElement.style.opacity = .5;
+    document.querySelector("input[name=close][value=minimize]").checked = true;
+  }
+  fillFolders($("folders"), state.folders, cfg.excludeFolders);
+  fillFolders($("pFolders"), state.personalFolders, cfg.personalExcludeFolders || []);
+  const p = cfg.personal || {};
+  $("pEnabled").checked = !!p.enabled;
+  $("pInBadge").checked = p.inBadge !== false;
+  $("pNotify").checked = p.notify !== false;
+  $("pUrl").value = p.url || "https://outlook.live.com/mail/";
+  const syncP = () => { $("pOpts").style.opacity = $("pEnabled").checked ? 1 : .5; };
+  $("pEnabled").onchange = syncP;
+  syncP();
+}
+
+function fillFolders(box, names, excludedList) {
+  const excluded = new Set(excludedList.map((s) => s.toLowerCase()));
+  if (!names.length) box.textContent = "Elenco non ancora disponibile: apri la casella e attendi il caricamento delle cartelle.";
+  for (const name of names) {
+    const l = document.createElement("label");
+    l.className = "row";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.value = name;
+    cb.checked = !excluded.has(name.toLowerCase());
+    l.append(cb, document.createTextNode(" " + name));
+    box.append(l);
+  }
+}
+
+$("save").onclick = async () => {
+  const cfg = {
+    onlyNumber: $("onlyNumber").checked,
+    notifySubfolders: $("notifySubfolders").checked,
+    autostart: $("autostart").checked,
+    closeAction: document.querySelector("input[name=close]:checked").value,
+    excludeFolders: [...document.querySelectorAll("#folders input")].filter((cb) => !cb.checked).map((cb) => cb.value),
+    personalExcludeFolders: [...document.querySelectorAll("#pFolders input")].filter((cb) => !cb.checked).map((cb) => cb.value),
+    personal: {
+      enabled: $("pEnabled").checked,
+      inBadge: $("pInBadge").checked,
+      notify: $("pNotify").checked,
+      url: $("pUrl").value.trim(),
+    },
+  };
+  if (cfg.personal.url && !/^https:\/\//.test(cfg.personal.url)) {
+    $("msg").textContent = "L'indirizzo della casella personale deve iniziare con https://";
+    return;
+  }
+  let icon;
+  try {
+    icon = !selected ? undefined // nessuna scelta: invariata
+      : selected.isDefault ? null
+      : state.config.customIcon && selected.file === state.config.iconSource ? undefined
+      : await rasterize(selected.file);
+    if (selected && !selected.isDefault) cfg.iconSource = selected.file;
+  } catch {
+    $("msg").textContent = "Impossibile leggere questa icona, scegline un'altra.";
+    return;
+  }
+  await window.settingsAPI.save(cfg, icon);
+  state.config.customIcon = !!(selected && !selected.isDefault) || (state.config.customIcon && !selected);
+  if (cfg.iconSource) state.config.iconSource = cfg.iconSource;
+  $("msg").textContent = "Impostazioni salvate.";
+};
+
+init();
+</script>
+</body>
+</html>

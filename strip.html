@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  :root { --bg: #e3e5e7; --sel: #3daee9; --work: #e53935; --personal: #1565c0; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1e20; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; user-select: none; font: 12px "Noto Sans", sans-serif; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 12px; }
+  button { all: unset; cursor: pointer; }
+  .acc { position: relative; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+         border: 2px solid transparent; opacity: .65; transition: opacity .15s, border-color .15s; }
+  .acc:hover { opacity: .9; }
+  .acc.active { border-color: var(--sel); opacity: 1; }
+  .acc svg { width: 22px; height: 22px; }
+  #work { background: #e6f1fb; }
+  #personal { background: #faece7; }
+  .badge { position: absolute; top: -7px; right: -9px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+           border-radius: 9px; color: #fff; font-weight: 700; font-size: 11px; line-height: 14px; text-align: center;
+           border: 2px solid var(--bg); }
+  #work .badge { background: var(--work); }
+  #personal .badge { background: var(--personal); }
+  .badge[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="col">
+  <button class="acc active" id="work" title="Lavoro (Ctrl+Maiusc+H per passare all'altra casella)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#0c447c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>
+    </svg>
+    <span class="badge" hidden>0</span>
+  </button>
+  <button class="acc" id="personal" title="Personale (Ctrl+Maiusc+H per passare all'altra casella)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#993c1d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>
+    </svg>
+    <span class="badge" hidden>0</span>
+  </button>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+$("work").onclick = () => window.stripAPI.select("work");
+$("personal").onclick = () => window.stripAPI.select("personal");
+
+const WORK = "#e53935", PERSONAL = "#1565c0";
+
+// icona della tray: numero rosso per il lavoro, blu per la posta personale
+let baseImg = null;
+let lastKey = "";
+async function drawTray(work, personal, onlyNumber) {
+  if (!baseImg) {
+    const url = await window.stripAPI.baseIcon();
+    baseImg = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  }
+  const key = `${work}|${personal}|${onlyNumber}`;
+  if (key === lastKey) return;
+  lastKey = key;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  const fmt = (n) => (n > 99 ? "99+" : String(n));
+  // pillola numerata: (cx, cy) centro, h altezza
+  const pill = (n, color, cx, cy, h, maxW = 64) => {
+    const text = fmt(n), pw = 2.2;
+    const w = Math.min(maxW, text.length === 1 ? h : text.length === 2 ? h * 1.3 : h * 1.7);
+    const x = Math.max(pw / 2, Math.min(64 - w + pw / 2, cx - w / 2)), y = Math.max(pw / 2, Math.min(64 - h + pw / 2, cy - h / 2));
+    const rw = w - pw, rh = h - pw;
+    g.beginPath(); g.roundRect(x, y, rw, rh, rh / 2);
+    g.fillStyle = color; g.fill();
+    g.lineWidth = pw; g.strokeStyle = "#fff"; g.stroke();
+    g.fillStyle = "#fff";
+    g.font = `bold ${Math.round(h * (text.length < 3 ? 0.72 : 0.55))}px "Noto Sans", sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(text, x + rw / 2, y + rh / 2 + 1);
+  };
+  const both = work > 0 && personal > 0;
+  if (onlyNumber && (work > 0 || personal > 0)) {
+    if (both) { pill(personal, PERSONAL, 32, 16, 32); pill(work, WORK, 32, 48, 32); }
+    else pill(work || personal, work ? WORK : PERSONAL, 32, 32, 52);
+  } else {
+    g.drawImage(baseImg, 0, 0, 64, 64);
+    if (both) { pill(personal, PERSONAL, 18, 16, 32); pill(work, WORK, 46, 46, 36); }
+    else if (work > 0 || personal > 0) pill(work || personal, work ? WORK : PERSONAL, 46, 46, 40);
+  }
+  window.stripAPI.sendTrayIcon(c.toDataURL("image/png"));
+}
+
+let lastState = null;
+function setBadge(id, n) {
+  const b = $(id).querySelector(".badge");
+  b.hidden = !(n > 0);
+  b.textContent = n > 99 ? "99+" : n;
+}
+window.stripAPI.onState((s) => {
+  lastState = s;
+  setBadge("work", s.work);
+  setBadge("personal", s.personal);
+  $("work").classList.toggle("active", s.active === "work");
+  $("personal").classList.toggle("active", s.active === "personal");
+  drawTray(s.trayWork, s.trayPersonal, s.onlyNumber).catch(() => {});
+});
+window.stripAPI.onIconChanged(() => {
+  baseImg = null;
+  lastKey = "";
+  if (lastState) drawTray(lastState.trayWork, lastState.trayPersonal, lastState.onlyNumber).catch(() => {});
+});
+</script>
+</body>
+</html>
